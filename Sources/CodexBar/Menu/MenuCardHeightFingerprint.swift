@@ -33,6 +33,7 @@ extension UsageMenuCardView.Model {
             MenuCardHeightFingerprint.field("throughputLimit", self.throughput?.presentation?.limitLine),
             "chartSwitch=\(self.showsChartSwitch)",
             "dashboard=\(self.inlineUsageDashboard?.heightFingerprint ?? "")",
+            "usageEvolution=\(self.usageEvolution == nil ? "0" : "1")",
             "providerCost=\(self.providerCost?.heightFingerprint ?? "")",
             "tokenUsage=\(self.tokenUsage?.heightFingerprint ?? "")",
             "openaiAPI=\(self.openAIAPIUsage == nil ? "0" : "1")",

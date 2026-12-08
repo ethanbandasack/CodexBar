@@ -192,6 +192,7 @@ struct UsageMenuCardView: View {
         var throughput: ProviderThroughputSection?
         let openAIAPIUsage: OpenAIAPIUsageSnapshot?
         let inlineUsageDashboard: InlineUsageDashboardModel?
+        var usageEvolution: UsageEvolutionModel? = nil
         var creditsText: String?
         var creditsRemaining: Double?
         var creditsShowProgress = true
@@ -672,6 +673,12 @@ private struct UsageMenuCardUsageContentView: View {
             } else {
                 self.metricRows(self.model.metrics)
             }
+            if let evolution = self.model.usageEvolution,
+               !self.compactMetrics,
+               self.model.inlineUsageDashboard == nil
+            {
+                UsageEvolutionStripView(model: evolution)
+            }
             if !self.model.quotaSubscriptionNotes.isEmpty,
                self.model.showsOverviewSupplementalContent(compact: self.compactMetrics)
             {
@@ -1003,6 +1010,10 @@ extension UsageMenuCardView.Model {
             },
             openAIAPIUsage: openAIAPIUsage,
             inlineUsageDashboard: inlineUsageDashboard,
+            usageEvolution: UsageEvolutionModel.make(
+                provider: input.provider,
+                histories: input.planUtilizationHistories,
+                snapshot: input.snapshot),
             creditsText: creditsText,
             creditsRemaining: input.credits?.displayRemaining,
             creditsShowProgress: input.credits?.hasWorkspaceBalance != true,

@@ -54,6 +54,7 @@ extension UsageMenuCardView.Model {
         let costUsageBucketCalendar: Calendar
         let now: Date
         let observedWeeklyResets: [CostUsageQuotaResetObservation]
+        let planUtilizationHistories: [PlanUtilizationSeriesHistory]
 
         init(
             provider: UsageProvider,
@@ -104,7 +105,8 @@ extension UsageMenuCardView.Model {
             preferredCurrencyCode: String = "auto",
             costUsageBucketCalendar: Calendar = .current,
             now: Date,
-            observedWeeklyResets: [CostUsageQuotaResetObservation] = [])
+            observedWeeklyResets: [CostUsageQuotaResetObservation] = [],
+            planUtilizationHistories: [PlanUtilizationSeriesHistory] = [])
         {
             self.throughputPresentation = throughputPresentation
             self.provider = provider
@@ -155,6 +157,7 @@ extension UsageMenuCardView.Model {
             self.costUsageBucketCalendar = costUsageBucketCalendar
             self.now = now
             self.observedWeeklyResets = observedWeeklyResets
+            self.planUtilizationHistories = planUtilizationHistories
         }
     }
 }
