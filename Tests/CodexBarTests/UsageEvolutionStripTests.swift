@@ -59,7 +59,40 @@ struct UsageEvolutionStripTests {
         #expect(model.points.map(\.usedPercent) == [60, 90])
         #expect(model.averagePercent == 75)
         #expect(model.peakPercent == 90)
-        #expect(model.statsSummary == "Avg 75% · Peak 90%")
+        #expect(model.statsSummary == "Average 75% · Peak 90%")
+        #expect(model.title == "Session · Recent windows")
+    }
+
+    @Test
+    func `renders natural French labels for evolution strip and timestamps`() throws {
+        let resetA = Self.baseDate.addingTimeInterval(3600)
+        let resetB = Self.baseDate.addingTimeInterval(3600 * 6)
+        let session = PlanUtilizationSeriesHistory(
+            name: .session,
+            windowMinutes: 300,
+            entries: [
+                PlanUtilizationHistoryEntry(capturedAt: Self.baseDate, usedPercent: 40, resetsAt: resetA),
+                PlanUtilizationHistoryEntry(
+                    capturedAt: Self.baseDate.addingTimeInterval(3600 * 5),
+                    usedPercent: 80,
+                    resetsAt: resetB),
+            ])
+
+        try CodexBarLocalizationOverride.$appLanguage.withValue("fr") {
+            let model = try #require(UsageEvolutionModel.make(
+                provider: .claude,
+                histories: [session],
+                snapshot: nil))
+            #expect(model.title == "Session · Fenêtres récentes")
+            #expect(model.statsSummary == "Moyenne 60% · Pic 80%")
+            #expect(model.points.last?.summary.hasSuffix("80% utilisé") == true)
+            #expect(L("Session") == "Session")
+            #expect(L("Updated just now") == "Mis à jour à l’instant")
+            #expect(L("Updated relative %@", "il y a 2 min") == "Mis à jour il y a 2 min")
+            #expect(L("Resets in %@", "2h 15min") == "Réinitialisation dans 2h 15min")
+            #expect(L("On pace") == "Dans les temps")
+            #expect(L("Copy error") == "Copier l’erreur")
+        }
     }
 
     @Test

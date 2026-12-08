@@ -19,7 +19,9 @@ struct UsageEvolutionModel: Equatable, Sendable {
     let points: [Point]
 
     var statsSummary: String {
-        "Avg \(self.averagePercent)% · Peak \(self.peakPercent)%"
+        let averagePart = L("%@ %@", L("metric_pref_average"), "\(self.averagePercent)%")
+        let peakPart = L("Peak %@", "\(self.peakPercent)%")
+        return L("%@ · %@", averagePart, peakPart)
     }
 
     static func make(
@@ -40,7 +42,7 @@ struct UsageEvolutionModel: Equatable, Sendable {
         let avg = Int((values.reduce(0, +) / Double(values.count)).rounded())
         let peak = Int((values.max() ?? 0).rounded())
         return Self(
-            title: "\(chosen.title) trend",
+            title: L("%@ · %@", chosen.title, L("Recent windows")),
             averagePercent: avg,
             peakPercent: peak,
             points: recent)
@@ -71,7 +73,7 @@ struct UsageEvolutionModel: Equatable, Sendable {
                 usedPercent: clampedUsed,
                 resetsAt: entry.resetsAt)
             // Collapse repeated polls inside the same reset cycle to the cycle's peak usage.
-            let key: String = if let resetsAt = entry.resetsAt {
+            let key = if let resetsAt = entry.resetsAt {
                 "reset:\(Int((resetsAt.timeIntervalSince1970 / 120).rounded()))"
             } else {
                 "sample:\(Int(entry.capturedAt.timeIntervalSince1970))"
@@ -94,7 +96,7 @@ struct UsageEvolutionModel: Equatable, Sendable {
                 id: bucket.key,
                 usedPercent: bucket.entry.usedPercent,
                 capturedAt: bucket.entry.capturedAt,
-                summary: "\(timestamp) · \(percent)% used")
+                summary: L("%@ · %@", timestamp, L("%@ used", "\(percent)%")))
         }
     }
 
