@@ -647,13 +647,14 @@ extension SettingsStore {
             storedMenuBarLayout: storedMenuBarLayout,
             menuBarLayoutConditionals: menuBarLayoutConditionals,
             menuBarLayoutOverridesRaw: menuBarLayoutOverridesRaw,
-            menuBarLayoutMonospacedDigits: userDefaults.bool(forKey: "menuBarLayoutMonospacedDigits"),
+            menuBarLayoutMonospacedDigits: userDefaults
+                .object(forKey: "menuBarLayoutMonospacedDigits") as? Bool ?? true,
             menuBarLayoutShowWindowLabels: userDefaults
-                .object(forKey: "menuBarLayoutShowWindowLabels") as? Bool ?? true,
+                .object(forKey: "menuBarLayoutShowWindowLabels") as? Bool ?? false,
             menuBarLayoutSizeRaw: userDefaults.string(forKey: "menuBarLayoutSize")
                 ?? MenuBarLayoutSize.regular.rawValue,
             menuBarLayoutGapRaw: userDefaults.string(forKey: "menuBarLayoutGap")
-                ?? MenuBarLayoutGap.regular.rawValue,
+                ?? MenuBarLayoutGap.tight.rawValue,
             menuBarLayoutVerticalAdjustment: menuBarLayoutVerticalAdjustment,
             copilotBudgetExtrasEnabled: userDefaults.object(forKey: "copilotBudgetExtrasEnabled") as? Bool ?? false,
             copilotIconSecondaryWindowIDRaw: copilotIconSecondaryWindowIDRaw,

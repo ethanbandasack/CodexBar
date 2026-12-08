@@ -300,7 +300,7 @@ final class MenuBarLayoutRenderer {
     private static let stackedBaselineOffset: CGFloat = -3 // Center multi-line NSStatusBarButton titles.
     private static let windowPrefixKey = NSAttributedString.Key("CodexBarWindowPrefix")
     private static let attachmentBaselineShiftKey = NSAttributedString.Key("CodexBarAttachmentBaselineShift")
-    private static let singleLineBaselineOffset: CGFloat = -1 // Drop single-line titles slightly for optical centering.
+    private static let singleLineBaselineOffset: CGFloat = 0 // Align single-line text optically with the menu bar icon.
 
     private struct TokenStyle {
         let font: NSFont
@@ -454,11 +454,13 @@ final class MenuBarLayoutRenderer {
         let font = options.monospacedDigits
             ? NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: isStacked ? .medium : .regular)
             : NSFont.systemFont(ofSize: fontSize, weight: isStacked ? .medium : .regular)
+        let severityTintColor = Self.effectiveSeverityTintColor(lines: renderedLines, data: data, options: options)
         let providerTintColor = Self.effectiveProviderTintColor(for: data.provider.firstPartyProvider, options: options)
-        let foregroundColor = providerTintColor ?? Self.neutralForegroundColor(options)
-        let isTintActive = providerTintColor != nil
+        let activeTintColor = severityTintColor ?? providerTintColor
+        let foregroundColor = activeTintColor ?? Self.neutralForegroundColor(options)
+        let isTintActive = activeTintColor != nil
         let renderedIcon = icon.map { image in
-            providerTintColor.map { Self.attachmentImage(image, tint: $0, isMonochrome: false) } ?? image
+            activeTintColor.map { Self.attachmentImage(image, tint: $0, isMonochrome: false) } ?? image
         }
         let paragraphStyle = NSMutableParagraphStyle()
         if isStacked {
@@ -810,11 +812,10 @@ final class MenuBarLayoutRenderer {
             let width = icon.size.height > 0 ? icon.size.width * height / icon.size.height : height
             attachment.bounds = NSRect(
                 x: 0,
-                y: ((style.font.capHeight - height) / 2).rounded(),
+                y: Self.attachmentYOrigin(height: height, style: style),
                 width: width,
                 height: height)
-            let value = NSMutableAttributedString(attachment: attachment)
-            value.addAttributes(style.attributes, range: NSRange(location: 0, length: value.length))
+            let value = Self.attachmentText(attachment, style: style)
             return (value, Self.iconAccessibilityText(data: data))
         case let .percent(window):
             return self.renderPercent(window, data: data, style: style, options: options)
@@ -1269,6 +1270,50 @@ final class MenuBarLayoutRenderer {
 
     private static func neutralForegroundColor(_ options: MenuBarLayoutRenderOptions) -> NSColor {
         options.highContrast ? .labelColor : options.isStale ? .secondaryLabelColor : .controlTextColor
+    }
+
+    /// Automatic amber/red tint at warning (75%) and critical (90%) usage thresholds.
+    /// Keeps the menu bar monochrome neutral below 75% and in stale, selected, or accessible states.
+    static func effectiveSeverityTintColor(
+        lines: [[MenuBarLayoutToken]],
+        data: MenuBarLayoutRenderData,
+        options: MenuBarLayoutRenderOptions) -> NSColor?
+    {
+        guard !options.isHighlighted, !options.isStale, !options.highContrast,
+              !options.appearanceName.localizedCaseInsensitiveContains("accessibility")
+        else { return nil }
+        guard let usedPercent = Self.severityUsedPercent(lines: lines, data: data) else { return nil }
+        let isDark = options.appearanceName.localizedCaseInsensitiveContains("dark")
+        return UsageSeverity.menuBar(usedPercent: usedPercent).menuBarColor(isDarkAppearance: isDark)
+    }
+
+    private static func severityUsedPercent(
+        lines: [[MenuBarLayoutToken]],
+        data: MenuBarLayoutRenderData) -> Double?
+    {
+        var hasIconOrBar = false
+        for token in lines.joined() {
+            switch token {
+            case let .percent(window), let .progressBar(window):
+                if let rateWindow = Self.window(window, data: data) {
+                    return rateWindow.usedPercent
+                }
+            case let .lanePercent(lane):
+                if let rateWindow = Self.laneWindow(lane, data: data) {
+                    return rateWindow.usedPercent
+                }
+            case let .extraPercent(id):
+                if let rateWindow = data.extraWindow(id)?.window {
+                    return rateWindow.usedPercent
+                }
+            case .icon, .usageBar:
+                hasIconOrBar = true
+            default:
+                continue
+            }
+        }
+        guard hasIconOrBar else { return nil }
+        return (data.automatic ?? data.session ?? data.primary ?? data.weekly)?.usedPercent
     }
 
     /// Provider color is decoration; native monochrome owns stale, selected and accessible states.
