@@ -98,4 +98,31 @@ struct UsageSeverityTests {
             #expect(color != NSColor.systemRed)
         }
     }
+
+    @Test
+    func `single line composite status image keeps identical geometry across severity states`() throws {
+        let fixture = MenuBarLayoutRendererTests()
+        let renderer = MenuBarLayoutRenderer()
+        let icon = NSImage(size: NSSize(width: 16, height: 16))
+        icon.isTemplate = true
+        let opts = fixture.options(monospacedDigits: true, showWindowLabels: false)
+
+        let normal = renderer.render(
+            layout: .defaultLayout, data: fixture.data(automaticUsedPercent: 45), icon: icon, options: opts)
+        let warning = renderer.render(
+            layout: .defaultLayout, data: fixture.data(automaticUsedPercent: 78), icon: icon, options: opts)
+        let critical = renderer.render(
+            layout: .defaultLayout, data: fixture.data(automaticUsedPercent: 94), icon: icon, options: opts)
+
+        let normalImage = try #require(MenuBarLayoutRenderer.singleLineCompositeStatusImage(rendered: normal))
+        let warningImage = try #require(MenuBarLayoutRenderer.singleLineCompositeStatusImage(rendered: warning))
+        let criticalImage = try #require(MenuBarLayoutRenderer.singleLineCompositeStatusImage(rendered: critical))
+
+        #expect(normalImage.isTemplate == true)
+        #expect(warningImage.isTemplate == false)
+        #expect(criticalImage.isTemplate == false)
+        #expect(normalImage.size.height == 22)
+        #expect(warningImage.size == normalImage.size)
+        #expect(criticalImage.size == normalImage.size)
+    }
 }

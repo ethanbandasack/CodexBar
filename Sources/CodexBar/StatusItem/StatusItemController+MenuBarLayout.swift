@@ -228,7 +228,7 @@ extension StatusItemController {
             colorPace: self.settings.menuBarColorPace,
             colorByProvider: self.settings.menuBarColorByProvider,
             forceStackedStyle: forceStackedStyle,
-            monospacedDigits: self.settings.menuBarLayoutMonospacedDigits,
+            monospacedDigits: true,
             showWindowLabels: self.settings.menuBarLayoutShowWindowLabels)
     }
 
@@ -344,13 +344,19 @@ extension StatusItemController {
         for button: NSButton,
         gap: MenuBarLayoutGap) -> CGFloat
     {
-        // Use one centered canvas for both monochrome and rich stacked rows.
-        let statusImage = rendered.statusImage ?? (rendered.leadingIcon == nil
-            ? MenuBarLayoutRenderer.richStackedStatusImage(
-                title: rendered.attributedTitle,
-                verticalAdjustment: rendered.verticalAdjustment,
-                appearance: button.effectiveAppearance)
-            : nil)
+        // Composite single-line icon+text onto one centered 22pt canvas so icon and digits
+        // share the exact optical midline with a fixed 3.5pt gap and zero threshold jump.
+        let singleLineComposite = MenuBarLayoutRenderer.singleLineCompositeStatusImage(
+            rendered: rendered,
+            appearance: button.effectiveAppearance)
+        let statusImage = rendered.statusImage
+            ?? singleLineComposite
+            ?? (rendered.leadingIcon == nil
+                ? MenuBarLayoutRenderer.richStackedStatusImage(
+                    title: rendered.attributedTitle,
+                    verticalAdjustment: rendered.verticalAdjustment,
+                    appearance: button.effectiveAppearance)
+                : nil)
         let title = statusImage == nil ? rendered.attributedTitle : NSAttributedString()
         if !button.attributedTitle.isEqual(to: title) {
             button.attributedTitle = title
@@ -367,8 +373,11 @@ extension StatusItemController {
             button.setAccessibilityTitle(rendered.accessibilityLabel)
         }
 
+        if let composite = singleLineComposite {
+            return max(18, ceil(composite.size.width) + (gap == .tight ? 4 : 6))
+        }
         // AppKit exposes no content-inset API on NSStatusBarButton. Explicit item length is the actual
-        // status-item padding mechanism: tight removes most edge space; regular keeps the native breathing room.
+        // status-item padding mechanism: tight removes most edge space; regular keeps balanced breathing room.
         return rendered.statusItemWidth(gap: gap)
     }
 
