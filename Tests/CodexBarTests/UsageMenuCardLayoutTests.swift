@@ -147,7 +147,7 @@ struct UsageMenuCardLayoutTests {
     }
 
     @Test
-    func `metric detail wraps to a second row instead of truncating as pace content grows`() {
+    func `metric detail stays compact on a single line as pace content grows`() {
         let width: CGFloat = 296
         func card(
             detailRightText: String,
@@ -178,14 +178,11 @@ struct UsageMenuCardLayoutTests {
                 accessibilityLabel: "Est. 2 session quotas left · 6 windows until reset")))
             .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
 
-        // The meta line may wrap to two lines so tail content stays readable
-        // instead of truncating; the card grows by roughly one text line.
-        #expect(longHeight - shortHeight > Self.heightTolerance)
-        #expect(longHeight - shortHeight < 20)
+        #expect(abs(longHeight - shortHeight) < Self.heightTolerance)
     }
 
     @Test
-    func `metric reset wraps to a bounded second line at standard width`() {
+    func `metric reset stays on one compact footer row at standard width`() {
         let width: CGFloat = 296
         func card(resetText: String) -> UsageMenuCardView {
             UsageMenuCardView(model: Self.model(metrics: [
@@ -209,12 +206,11 @@ struct UsageMenuCardLayoutTests {
             resetText: "Resets Wednesday, August 14 at 11:59 PM"))
             .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
 
-        #expect(longHeight - shortHeight > Self.heightTolerance)
-        #expect(longHeight - shortHeight < 20)
+        #expect(abs(longHeight - shortHeight) < Self.heightTolerance)
     }
 
     @Test
-    func `mixed language metric header falls back to one compact extra row at standard width`() {
+    func `mixed language metric header stays compact without colliding with reset text`() {
         let width: CGFloat = 296
         func card(title: String, resetText: String) -> UsageMenuCardView {
             UsageMenuCardView(model: Self.model(metrics: [
@@ -239,8 +235,7 @@ struct UsageMenuCardLayoutTests {
             resetText: "Réinitialisation demain à 23:59"))
             .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
 
-        #expect(fallbackHeight - shortHeight > Self.heightTolerance)
-        #expect(fallbackHeight - shortHeight < 24)
+        #expect(abs(fallbackHeight - shortHeight) < Self.heightTolerance)
     }
 
     private static func model(

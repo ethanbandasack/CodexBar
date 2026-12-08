@@ -150,3 +150,43 @@ struct UsageEvolutionStripView: View {
         }
     }
 }
+
+/// Minimal inline spend summary replacing the multi-section cost dashboard inside the main card.
+struct CompactSpendStripView: View {
+    let model: InlineUsageDashboardModel
+    let showsChart: Bool
+    @Environment(\.menuItemHighlighted) private var isHighlighted
+    @State private var selectedPointID: String?
+
+    var body: some View {
+        let hoveredSummary = self.selectedPointID.flatMap { id in
+            self.model.points.first(where: { $0.id == id })?.hoverDetail?.summary
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            if !self.model.kpis.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(hoveredSummary ?? self.kpiSummary)
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 4)
+                }
+            }
+            if self.showsChart, !self.model.points.isEmpty {
+                MenuUsageBarStrip(
+                    points: self.model.points.map(\.menuUsageBarPoint),
+                    baseColor: self.model.chartColor,
+                    selection: self.$selectedPointID)
+                    .frame(height: 28)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(self.model.accessibilityLabel)
+    }
+
+    private var kpiSummary: String {
+        self.model.kpis.prefix(2).map { "\($0.title) \($0.value)" }.joined(separator: " · ")
+    }
+}
