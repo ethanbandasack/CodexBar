@@ -229,9 +229,8 @@ struct MenuCardModelCodexBusinessCreditsTests {
             metric: monthly,
             layoutMetric: monthly,
             title: monthly.title,
-            progressColor: model.progressColor,
             isRetainedMeasurement: model.showsRetainedMeasurement)
-        #expect(row.barTint == model.progressColor)
+        #expect(row.barTint == UsageSeverity.normal.popoverBarColor)
         #expect(extraUsage.title == "Extra usage")
         #expect(extraUsage.spendLine == "Monthly credit limit: 27 / 1000")
         #expect(extraUsage.percentLine == "3% used")

@@ -130,7 +130,7 @@ final class KimiMonthlyBlockingProofTests: XCTestCase {
         let view = VStack(alignment: .leading, spacing: 16) {
             Text("Kimi Code · Synthetic monthly limit").font(.headline)
             ForEach(model.metrics) { metric in
-                MetricRow(metric: metric, layoutMetric: metric, title: metric.title, progressColor: model.progressColor)
+                MetricRow(metric: metric, layoutMetric: metric, title: metric.title)
             }
         }
         .padding(20)

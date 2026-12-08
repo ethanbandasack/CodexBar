@@ -5,27 +5,33 @@ struct MetricRow: View {
     let metric: UsageMenuCardView.Model.Metric
     let layoutMetric: UsageMenuCardView.Model.Metric
     let title: String
-    let progressColor: Color
     var isRetainedMeasurement = false
     var compact = false
     @Environment(\.menuItemHighlighted) private var isHighlighted
 
-    /// Synthetic credit lanes refresh independently of quota measurements.
+    /// Semantic green/amber/red fill based on used percentage; stale gray when showing a retained measurement.
     var barTint: Color {
-        (self.metric.retainedMeasurementOverride ?? (self.isRetainedMeasurement && !self.metric.isSyntheticCreditLane))
-            ? UsageMenuCardView.Model.staleProgressColor : self.progressColor
+        let isRetained = self.metric.retainedMeasurementOverride
+            ?? (self.isRetainedMeasurement && !self.metric.isSyntheticCreditLane)
+        guard !isRetained else {
+            return UsageMenuCardView.Model.staleProgressColor
+        }
+        let usedPercent = UsageSeverity.usedPercent(
+            from: self.metric.percent,
+            isUsed: self.metric.percentStyle == .used)
+        return UsageSeverity.popoverBar(usedPercent: usedPercent).popoverBarColor
     }
 
     var body: some View {
         let presentation = self.metric.linePresentation(title: self.title)
         let layoutPresentation = self.layoutMetric.linePresentation(title: self.title)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             if let statusText = self.metric.statusText {
                 Text(self.title)
-                    .font(.body)
+                    .font(.subheadline)
                     .fontWeight(.medium)
                 Text(statusText)
-                    .font(.footnote)
+                    .font(.caption)
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .lineLimit(1)
             } else {
@@ -77,7 +83,7 @@ struct MetricRow: View {
     {
         Text(layoutText)
             .monospacedDigit()
-            .font(.footnote)
+            .font(.caption)
             .lineLimit(lineLimit)
             .fixedSize(horizontal: false, vertical: true)
             .hidden()
@@ -87,7 +93,7 @@ struct MetricRow: View {
                 if let text, !text.isEmpty {
                     Text(text)
                         .monospacedDigit()
-                        .font(.footnote)
+                        .font(.caption)
                         .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                         .lineLimit(lineLimit)
                         .truncationMode(.tail)
