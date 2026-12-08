@@ -112,7 +112,7 @@ struct UsageProgressBar: View {
                     with: .color(Self.paceTickColor(isHighlighted: self.isHighlighted)))
             }
         }
-        .frame(height: 6)
+        .frame(height: 7)
         .accessibilityLabel(self.accessibilityLabel)
         .accessibilityValue(self.markerAccessibilityValue)
     }
