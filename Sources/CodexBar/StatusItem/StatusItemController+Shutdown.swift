@@ -22,6 +22,7 @@ extension StatusItemController {
     }
 
     private func cancelShutdownTasks() {
+        self.teardownMenuBarWeeklyHover()
         self.frontmostProviderMonitor?.stop()
         self.frontmostProviderMonitor = nil
         self.agentSessions.stop()
