@@ -557,10 +557,9 @@ struct MenuCardModelCodexProjectionTests {
             metric: metric,
             layoutMetric: metric,
             title: metric.title,
-            progressColor: model.progressColor,
             isRetainedMeasurement: model.showsRetainedMeasurement)
         let expectedTint = dashboardRefreshFailed
-            ? UsageMenuCardView.Model.staleProgressColor : model.progressColor
+            ? UsageMenuCardView.Model.staleProgressColor : UsageSeverity.normal.popoverBarColor
         #expect(row.barTint == expectedTint)
     }
 
