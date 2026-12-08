@@ -1375,7 +1375,7 @@ extension StatusMenuTests {
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
         settings.costUsageEnabled = true
-        settings.costSummaryDisplayStyle = .both
+        settings.costSummaryDisplayStyle = .costSubmenu
         enableTestProviders([.codex], settings: settings)
 
         let store = self.makeCodexStore(settings: settings, dashboardAuthorized: false)
@@ -1419,7 +1419,7 @@ extension StatusMenuTests {
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
         settings.costUsageEnabled = true
-        settings.costSummaryDisplayStyle = .both
+        settings.costSummaryDisplayStyle = .costSubmenu
         enableTestProviders([.codex], settings: settings)
 
         let store = self.makeCodexStore(settings: settings, dashboardAuthorized: false)
@@ -1562,7 +1562,15 @@ extension StatusMenuTests {
     }
 
     private func menuItem(in menu: NSMenu, id: String) -> NSMenuItem? {
-        menu.items.first { ($0.representedObject as? String) == id }
+        if let direct = menu.items.first(where: { ($0.representedObject as? String) == id }) {
+            return direct
+        }
+        if let moreMenu = menu.items.first(where: {
+            ($0.representedObject as? String) == "codexbarMoreSubmenu"
+        })?.submenu {
+            return moreMenu.items.first { ($0.representedObject as? String) == id }
+        }
+        return nil
     }
 
     private func waitUntilMenuVersionChanges(

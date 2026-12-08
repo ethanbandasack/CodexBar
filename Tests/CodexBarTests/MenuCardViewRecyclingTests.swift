@@ -212,12 +212,12 @@ extension StatusMenuTests {
 
         let narrow = [
             MenuDescriptor.Section(entries: [
-                .action("Usage Dashboard", .dashboard),
+                .action("Settings...", .settings),
             ]),
         ]
         let wide = [
             MenuDescriptor.Section(entries: [
-                .action(String(repeating: "W", count: 60), .dashboard),
+                .action(String(repeating: "W", count: 60), .installUpdate),
             ]),
         ]
 

@@ -63,7 +63,10 @@ extension StatusMenuTests {
             #expect((model.inlineUsageDashboard != nil) == style.showsInlineSummary)
             #expect((model.tokenUsage != nil) == style.showsCostSubmenu)
             #expect(providerDetailModel.tokenUsage != nil)
-            #expect(ids.contains("menuCardCost") == style.showsCostSubmenu)
+            // When inline summary is already shown inside the card, the duplicate menuCardCost row is omitted
+            // and the cost history submenu stays attached to menuCardUsage.
+            let expectsDedicatedCostCard = style.showsCostSubmenu && !style.showsInlineSummary
+            #expect(ids.contains("menuCardCost") == expectsDedicatedCostCard)
         }
     }
 }
