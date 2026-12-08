@@ -36,9 +36,12 @@ struct ProviderCostContent: View {
                     }
                 }
                 if let percent = self.section.displayPercent {
+                    let barTint = self.section.percentUsed.map {
+                        UsageSeverity.popoverBar(usedPercent: $0).popoverBarColor
+                    } ?? self.progressColor
                     UsageProgressBar(
                         percent: percent,
-                        tint: self.progressColor,
+                        tint: barTint,
                         accessibilityLabel: self.section.progressAccessibilityLabel)
                 }
                 HStack(alignment: .firstTextBaseline) {

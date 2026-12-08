@@ -82,16 +82,19 @@ struct MetricRowHeader: View {
     }
 
     private func titleLabel(_ title: String, percentText: String?) -> some View {
-        (Text(title) + Text(percentText.map { " " + $0 } ?? "").monospacedDigit())
-            .font(.body)
-            .fontWeight(.medium)
+        let titlePart = Text(title).fontWeight(.medium)
+        let percentPart = percentText.map {
+            Text(" " + $0).fontWeight(.semibold).monospacedDigit()
+        } ?? Text("")
+        return (titlePart + percentPart)
+            .font(.subheadline)
             .lineLimit(1)
     }
 
     private func resetLabel(_ resetText: String) -> some View {
         Text(resetText)
             .monospacedDigit()
-            .font(.footnote)
+            .font(.caption)
             .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
             .lineLimit(2)
             .multilineTextAlignment(.trailing)
