@@ -853,115 +853,205 @@ extension StatusItemController {
         provider: UsageProvider?,
         captureMenu: NSMenu? = nil)
     {
-        let actionableSections = sections.filter { section in section.entries.contains(where: \ .isActionable) }
-        for (index, section) in actionableSections.enumerated() {
+        let actionableSections = sections.filter { section in section.entries.contains(where: \.isActionable) }
+        var primaryItems: [NSMenuItem] = []
+        var moreItems: [NSMenuItem] = Self.extractSecondarySubmenuItems(from: menu)
+
+        for section in actionableSections {
             for entry in section.entries {
-                switch entry {
-                case let .text(text, style):
-                    if style == .secondary {
-                        menu.addItem(self.makeWrappedSecondaryTextItem(text: text, width: width))
-                        continue
-                    }
-                    let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-                    item.isEnabled = false
-                    if style == .headline {
-                        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-                        item.attributedTitle = NSAttributedString(string: text, attributes: [.font: font])
-                    } else if style == .secondary {
-                        let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-                        item.attributedTitle = NSAttributedString(
-                            string: text,
-                            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
-                    }
-                    menu.addItem(item)
-                case let .action(title, action):
-                    if action == .refresh {
-                        let item = self.makePersistentRefreshItem(
-                            title: L(title),
-                            menu: captureMenu ?? menu,
-                            width: width)
-                        menu.addItem(item)
-                        self.persistentRefreshItems.add(item)
-                        continue
-                    }
-                    let localizedTitle = L(title)
-                    if case let .focusAgentSession(session, remoteHost) = action {
-                        menu.addItem(self.makeAgentSessionMenuItem(
-                            title: localizedTitle,
-                            session: session,
-                            remoteHost: remoteHost,
-                            width: width))
-                        continue
-                    }
-                    let (selector, represented) = self.selector(for: action)
-                    let item = NSMenuItem(title: localizedTitle, action: selector, keyEquivalent: "")
-                    item.target = self
-                    item.representedObject = represented
-                    if let shortcut = self.shortcut(for: action) {
-                        item.keyEquivalent = shortcut.key
-                        item.keyEquivalentModifierMask = shortcut.modifiers
-                    }
-                    if let iconName = action.systemImageName,
-                       let image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
-                    {
-                        image.isTemplate = true
-                        image.size = NSSize(width: 16, height: 16)
-                        item.image = image
-                    }
-                    self.attachStatusComponentsSubmenuIfNeeded(
-                        to: item,
-                        action: action,
-                        provider: provider,
-                        width: width)
-                    if case let .switchAccount(targetProvider) = action,
-                       let subtitle = self.switchAccountSubtitle(for: targetProvider)
-                    {
-                        item.isEnabled = false
-                        self.applySubtitle(subtitle, to: item, title: localizedTitle)
-                    } else if case .addCodexAccount = action,
-                              let subtitle = self.codexAddAccountSubtitle()
-                    {
-                        item.isEnabled = false
-                        self.applySubtitle(subtitle, to: item, title: localizedTitle)
-                    }
-                    menu.addItem(item)
-                case let .unavailable(title, tooltip):
-                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-                    item.isEnabled = false
-                    item.toolTip = tooltip
-                    menu.addItem(item)
-                case let .submenu(title, systemImageName, submenuItems):
-                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-                    if let systemImageName,
-                       let image = NSImage(systemSymbolName: systemImageName, accessibilityDescription: nil)
-                    {
-                        image.isTemplate = true
-                        image.size = NSSize(width: 16, height: 16)
-                        item.image = image
-                    }
-                    let submenu = NSMenu(title: title)
-                    submenu.autoenablesItems = false
-                    for submenuItem in submenuItems {
-                        let child = NSMenuItem(title: submenuItem.title, action: nil, keyEquivalent: "")
-                        child.state = submenuItem.isChecked ? .on : .off
-                        child.isEnabled = submenuItem.isEnabled
-                        if let action = submenuItem.action {
-                            let (selector, represented) = self.selector(for: action)
-                            child.action = selector
-                            child.target = self
-                            child.representedObject = represented
-                        }
-                        submenu.addItem(child)
-                    }
-                    item.submenu = submenu
-                    menu.addItem(item)
-                case .divider:
-                    menu.addItem(.separator())
+                guard let item = self.buildActionableMenuItem(
+                    entry: entry,
+                    menu: menu,
+                    width: width,
+                    provider: provider,
+                    captureMenu: captureMenu)
+                else { continue }
+
+                if Self.isPrimaryTopLevelEntry(entry) {
+                    primaryItems.append(item)
+                } else {
+                    moreItems.append(item)
                 }
             }
-            if index < actionableSections.count - 1 {
-                menu.addItem(.separator())
+        }
+
+        // Normalize consecutive and trailing separators before appending the compact footer.
+        for index in menu.items.indices.dropFirst().reversed()
+            where menu.items[index - 1].isSeparatorItem && menu.items[index].isSeparatorItem
+        {
+            menu.removeItem(at: index)
+        }
+        while menu.items.last?.isSeparatorItem == true {
+            menu.removeItem(at: menu.items.count - 1)
+        }
+        if !menu.items.isEmpty, !primaryItems.isEmpty || !moreItems.isEmpty {
+            menu.addItem(.separator())
+        }
+
+        let quitItem = primaryItems.first { $0.action == #selector(self.quit) }
+        let nonQuitPrimary = primaryItems.filter { $0.action != #selector(self.quit) }
+        for item in nonQuitPrimary {
+            menu.addItem(item)
+        }
+        if !moreItems.isEmpty {
+            menu.addItem(Self.makeMoreSubmenuItem(items: moreItems))
+        }
+        if let quitItem {
+            menu.addItem(quitItem)
+        }
+    }
+
+    private static func isPrimaryTopLevelEntry(_ entry: MenuDescriptor.Entry) -> Bool {
+        switch entry {
+        case let .action(_, action):
+            switch action {
+            case .refresh, .settings, .quit, .installUpdate, .focusAgentSession:
+                true
+            default:
+                false
             }
+        case .text:
+            true
+        case .unavailable, .submenu, .divider:
+            false
+        }
+    }
+
+    private static let secondarySubmenuIDs: Set<String> = [
+        "usageHistorySubmenu",
+        "costHistorySubmenu",
+        "usageBreakdownSubmenu",
+        "creditsHistorySubmenu",
+    ]
+
+    private static func extractSecondarySubmenuItems(from menu: NSMenu) -> [NSMenuItem] {
+        var extracted: [NSMenuItem] = []
+        for item in menu.items.reversed() {
+            if let id = item.representedObject as? String, Self.secondarySubmenuIDs.contains(id) {
+                menu.removeItem(item)
+                extracted.insert(item, at: 0)
+            }
+        }
+        return extracted
+    }
+
+    private static func makeMoreSubmenuItem(items: [NSMenuItem]) -> NSMenuItem {
+        let moreItem = NSMenuItem(title: L("More"), action: nil, keyEquivalent: "")
+        moreItem.representedObject = "codexbarMoreSubmenu"
+        if let image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: nil) {
+            image.isTemplate = true
+            image.size = NSSize(width: 16, height: 16)
+            moreItem.image = image
+        }
+        let submenu = NSMenu(title: L("More"))
+        submenu.autoenablesItems = false
+        for item in items {
+            submenu.addItem(item)
+        }
+        moreItem.submenu = submenu
+        return moreItem
+    }
+
+    private func buildActionableMenuItem(
+        entry: MenuDescriptor.Entry,
+        menu: NSMenu,
+        width: CGFloat,
+        provider: UsageProvider?,
+        captureMenu: NSMenu?) -> NSMenuItem?
+    {
+        switch entry {
+        case let .text(text, style):
+            if style == .secondary {
+                return self.makeWrappedSecondaryTextItem(text: text, width: width)
+            }
+            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            if style == .headline {
+                let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+                item.attributedTitle = NSAttributedString(string: text, attributes: [.font: font])
+            }
+            return item
+        case let .action(title, action):
+            if action == .refresh {
+                let item = self.makePersistentRefreshItem(
+                    title: L(title),
+                    menu: captureMenu ?? menu,
+                    width: width)
+                self.persistentRefreshItems.add(item)
+                return item
+            }
+            let localizedTitle = L(title)
+            if case let .focusAgentSession(session, remoteHost) = action {
+                return self.makeAgentSessionMenuItem(
+                    title: localizedTitle,
+                    session: session,
+                    remoteHost: remoteHost,
+                    width: width)
+            }
+            let (selector, represented) = self.selector(for: action)
+            let item = NSMenuItem(title: localizedTitle, action: selector, keyEquivalent: "")
+            item.target = self
+            item.representedObject = represented
+            if let shortcut = self.shortcut(for: action) {
+                item.keyEquivalent = shortcut.key
+                item.keyEquivalentModifierMask = shortcut.modifiers
+            }
+            if let iconName = action.systemImageName,
+               let image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
+            {
+                image.isTemplate = true
+                image.size = NSSize(width: 16, height: 16)
+                item.image = image
+            }
+            self.attachStatusComponentsSubmenuIfNeeded(
+                to: item,
+                action: action,
+                provider: provider,
+                width: width)
+            if case let .switchAccount(targetProvider) = action,
+               let subtitle = self.switchAccountSubtitle(for: targetProvider)
+            {
+                item.isEnabled = false
+                self.applySubtitle(subtitle, to: item, title: localizedTitle)
+            } else if case .addCodexAccount = action,
+                      let subtitle = self.codexAddAccountSubtitle()
+            {
+                item.isEnabled = false
+                self.applySubtitle(subtitle, to: item, title: localizedTitle)
+            }
+            return item
+        case let .unavailable(title, tooltip):
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            item.toolTip = tooltip
+            return item
+        case let .submenu(title, systemImageName, submenuItems):
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            if let systemImageName,
+               let image = NSImage(systemSymbolName: systemImageName, accessibilityDescription: nil)
+            {
+                image.isTemplate = true
+                image.size = NSSize(width: 16, height: 16)
+                item.image = image
+            }
+            let submenu = NSMenu(title: title)
+            submenu.autoenablesItems = false
+            for submenuItem in submenuItems {
+                let child = NSMenuItem(title: submenuItem.title, action: nil, keyEquivalent: "")
+                child.state = submenuItem.isChecked ? .on : .off
+                child.isEnabled = submenuItem.isEnabled
+                if let action = submenuItem.action {
+                    let (selector, represented) = self.selector(for: action)
+                    child.action = selector
+                    child.target = self
+                    child.representedObject = represented
+                }
+                submenu.addItem(child)
+            }
+            item.submenu = submenu
+            return item
+        case .divider:
+            return nil
         }
     }
 
@@ -1376,7 +1466,7 @@ extension StatusItemController {
                 heightCacheFingerprint: layoutModel.heightFingerprint(section: "extraUsage"),
                 submenu: extraUsageSubmenu))
         }
-        if hasCost {
+        if hasCost, layoutModel.inlineUsageDashboard == nil {
             addSectionSeparator()
             let costSubmenu = webItems.hasCostHistory ? self
                 .makeCostHistorySubmenu(provider: provider, width: width) : nil

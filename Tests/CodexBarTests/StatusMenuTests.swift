@@ -770,13 +770,21 @@ struct StatusMenuTests {
         controller.menuWillOpen(menu)
 
         let titles = Set(menu.items.map(\.title))
+        let moreTitles = Set(
+            menu.items.first { ($0.representedObject as? String) == "codexbarMoreSubmenu" }?
+                .submenu?.items.map(\.title) ?? [])
         #expect(!titles.contains("Add Account..."))
         #expect(!titles.contains("Switch Account..."))
         #expect(!titles.contains("Usage Dashboard"))
         #expect(!titles.contains("Status Page"))
+        #expect(!moreTitles.contains("Add Account..."))
+        #expect(!moreTitles.contains("Switch Account..."))
+        #expect(!moreTitles.contains("Usage Dashboard"))
+        #expect(!moreTitles.contains("Status Page"))
         #expect(titles.contains("Refresh"))
         #expect(titles.contains("Settings..."))
-        #expect(titles.contains("About CodexBar"))
+        #expect(titles.contains("More"))
+        #expect(moreTitles.contains("About CodexBar"))
         #expect(titles.contains("Quit"))
 
         let refreshItem = try #require(menu.items.first { $0.title == "Refresh" })
@@ -1262,7 +1270,7 @@ extension StatusMenuTests {
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.costUsageEnabled = true
-        settings.costSummaryDisplayStyle = .both
+        settings.costSummaryDisplayStyle = .costSubmenu
 
         let registry = ProviderRegistry.shared
         let metadata = registry.metadata
@@ -1483,7 +1491,7 @@ extension StatusMenuTests {
         settings.mergeIcons = true
         settings.selectedMenuProvider = .vertexai
         settings.costUsageEnabled = true
-        settings.costSummaryDisplayStyle = .both
+        settings.costSummaryDisplayStyle = .costSubmenu
 
         let registry = ProviderRegistry.shared
         if let vertexMeta = registry.metadata[.vertexai] {
