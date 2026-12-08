@@ -82,7 +82,7 @@ extension StatusItemController {
         if let existing = self.statusItems[provider.instanceID] {
             return existing
         }
-        return Self.makeStatusItem(
+        let item = Self.makeStatusItem(
             create: self.statusBar.statusItem(withLength:),
             identity: .provider(provider.instanceID),
             defaults: self.settings.userDefaults,
@@ -94,5 +94,7 @@ extension StatusItemController {
                 self.statusItems[provider.instanceID] = item
                 onCreated?(item)
             })
+        self.installMenuBarHoverTracking(on: item)
+        return item
     }
 }

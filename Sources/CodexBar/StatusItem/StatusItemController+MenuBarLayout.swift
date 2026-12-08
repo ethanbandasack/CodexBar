@@ -34,6 +34,29 @@ struct MenuBarLayoutCostValues {
 }
 
 extension StatusItemController {
+    func menuBarMetricWindow(for provider: UsageProvider, snapshot: UsageSnapshot?, now: Date = Date()) -> RateWindow? {
+        if self.isMenuBarWeeklyHoverActive,
+           let weekly = self.menuBarWeeklyHoverWindow(for: provider, snapshot: snapshot, now: now)
+        {
+            return weekly
+        }
+        if provider == .codex, !self.menuBarUsageSource(for: provider).isFleet {
+            return self.codexMenuBarMetricWindow(snapshot: snapshot, now: now)
+        }
+        return MenuBarMetricWindowResolver.rateWindow(
+            preference: self.settings.menuBarMetricPreference(for: provider, snapshot: snapshot),
+            provider: provider,
+            snapshot: snapshot,
+            supportsAverage: self.settings.menuBarMetricSupportsAverage(for: provider),
+            antigravityPrioritizeExhaustedQuotas: self.settings.antigravityPrioritizeExhaustedQuotas,
+            now: now)
+    }
+
+    private func codexMenuBarMetricWindow(snapshot: UsageSnapshot?, now: Date) -> RateWindow? {
+        guard let snapshot else { return nil }
+        return self.store.codexMenuBarMetricWindow(snapshot: snapshot, now: now)
+    }
+
     func applyStoredMenuBarLayoutIfNeeded(
         provider: UsageProvider,
         snapshot: UsageSnapshot?,
@@ -59,8 +82,9 @@ extension StatusItemController {
             warningFlash: warningFlash,
             now: now)
         let options = self.menuBarLayoutRenderOptions(for: provider, button: button, now: now)
+        let layout = self.effectiveMenuBarLayout(resolution: resolution, data: data)
         let rendered = self.menuBarLayoutRenderer.render(
-            layout: resolution.layout,
+            layout: layout,
             data: data,
             icon: renderedIcon,
             options: options)
@@ -143,8 +167,9 @@ extension StatusItemController {
             button: self.statusItem.button,
             now: now,
             forceStackedStyle: true)
+        let layout = self.effectiveMenuBarLayout(resolution: resolution, data: data)
         return self.menuBarLayoutRenderer.render(
-            layout: resolution.layout,
+            layout: layout,
             data: data,
             icon: icon,
             options: options)
@@ -186,7 +211,14 @@ extension StatusItemController {
               !options.appearanceName.localizedCaseInsensitiveContains("accessibility")
         else { return nil }
         let resolvedSnapshot = snapshot ?? self.menuBarUsageSource(for: provider).snapshot
-        guard let window = resolvedSnapshot?.primary ?? resolvedSnapshot?.secondary,
+        let candidateWindow: RateWindow? = if self.isMenuBarWeeklyHoverActive {
+            self.menuBarWeeklyHoverWindow(for: provider, snapshot: resolvedSnapshot, now: options.now)
+                ?? resolvedSnapshot?.primary
+                ?? resolvedSnapshot?.secondary
+        } else {
+            resolvedSnapshot?.primary ?? resolvedSnapshot?.secondary
+        }
+        guard let window = candidateWindow,
               !window.isSyntheticPlaceholder
         else { return nil }
         let isDark = options.appearanceName.localizedCaseInsensitiveContains("dark")

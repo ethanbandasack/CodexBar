@@ -132,6 +132,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
 
     let agentSessions: AgentSessionsStore
     lazy var menuCardRefreshMonitor = self.makeMenuCardRefreshMonitor()
+    lazy var menuBarWeeklyHover = self.makeMenuBarWeeklyHoverCoordinator()
 
     let account: AccountInfo
     let updater: UpdaterProviding
@@ -346,24 +347,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         case waitingBrowser
     }
 
-    func menuBarMetricWindow(for provider: UsageProvider, snapshot: UsageSnapshot?, now: Date = Date()) -> RateWindow? {
-        if provider == .codex, !self.menuBarUsageSource(for: provider).isFleet {
-            return self.codexMenuBarMetricWindow(snapshot: snapshot, now: now)
-        }
-        return MenuBarMetricWindowResolver.rateWindow(
-            preference: self.settings.menuBarMetricPreference(for: provider, snapshot: snapshot),
-            provider: provider,
-            snapshot: snapshot,
-            supportsAverage: self.settings.menuBarMetricSupportsAverage(for: provider),
-            antigravityPrioritizeExhaustedQuotas: self.settings.antigravityPrioritizeExhaustedQuotas,
-            now: now)
-    }
-
-    private func codexMenuBarMetricWindow(snapshot: UsageSnapshot?, now: Date) -> RateWindow? {
-        guard let snapshot else { return nil }
-        return self.store.codexMenuBarMetricWindow(snapshot: snapshot, now: now)
-    }
-
     init(
         store: UsageStore,
         settings: SettingsStore,
@@ -420,6 +403,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
             legacyDefaultItemIndex: Self.mergedLegacyDefaultItemIndex)
         // Status items for individual providers are now created lazily in updateVisibility()
         super.init()
+        self.installMenuBarHoverTracking(on: self.statusItem)
         if !repairedStatusItemVisibilityKeys.isEmpty {
             self.menuLogger.info(
                 "Repaired hidden macOS status-item visibility defaults",
@@ -752,12 +736,14 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         guard !self.isReleasedForTesting else { return }
         #endif
         self.statusItem.menu = nil
+        self.removeMenuBarHoverTracking(from: self.statusItem)
         self.removeStatusItemPreservingPlacement(self.statusItem)
         self.statusItem = Self.makeStatusItem(
             create: self.statusBar.statusItem(withLength:),
             identity: .merged,
             defaults: self.settings.userDefaults,
             legacyDefaultItemIndex: Self.mergedLegacyDefaultItemIndex)
+        self.installMenuBarHoverTracking(on: self.statusItem)
         for provider in Array(self.statusItems.keys) {
             self.removeProviderStatusItem(for: provider)
         }
@@ -906,6 +892,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
 
         guard let item = self.statusItems.removeValue(forKey: instanceID) else { return }
         item.menu = nil
+        self.removeMenuBarHoverTracking(from: item)
         self.lastAppliedProviderIconRenderSignatures.removeValue(forKey: instanceID)
         self.removeStatusItemPreservingPlacement(item)
     }

@@ -408,6 +408,7 @@ extension StatusItemController {
                 "text=\(displayText ?? "nil")",
                 "warningFlash=\(warningFlash ? "1" : "0")",
                 "highContrast=\(self.shouldUseHighContrastStatusItemContent ? "1" : "0")",
+                "hoverWeekly=\(self.isMenuBarWeeklyHoverActive ? "1" : "0")",
                 "providerTint=\(providerTint?.description ?? "template")",
             ].joined(separator: "|")
             if shouldSkipRender(signature) {
@@ -480,6 +481,7 @@ extension StatusItemController {
                 activity,
                 "hideCritters=\(self.settings.menuBarHidesCritters ? "1" : "0")",
                 "highContrast=\(self.shouldUseHighContrastStatusItemContent ? "1" : "0")",
+                "hoverWeekly=\(self.isMenuBarWeeklyHoverActive ? "1" : "0")",
                 "providerTint=\(providerTint?.description ?? "template")",
             ].joined(separator: "|")
             if shouldSkipRender(signature), canSkipCachedRender {
@@ -512,6 +514,7 @@ extension StatusItemController {
                 activity,
                 "hideCritters=\(self.settings.menuBarHidesCritters ? "1" : "0")",
                 "highContrast=\(self.shouldUseHighContrastStatusItemContent ? "1" : "0")",
+                "hoverWeekly=\(self.isMenuBarWeeklyHoverActive ? "1" : "0")",
                 "providerTint=\(providerTint?.description ?? "template")",
             ].joined(separator: "|")
             if shouldSkipRender(signature), canSkipCachedRender {
