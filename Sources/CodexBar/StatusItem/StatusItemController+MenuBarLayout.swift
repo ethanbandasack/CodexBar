@@ -158,11 +158,39 @@ extension StatusItemController {
         return button?.isHighlighted == true
     }
 
-    func providerTintColor(for provider: UsageProvider, button: NSButton) -> NSColor? {
+    func providerTintColor(
+        for provider: UsageProvider,
+        snapshot: UsageSnapshot? = nil,
+        button: NSButton) -> NSColor?
+    {
+        let options = self.menuBarLayoutRenderOptions(for: provider, button: button, now: Date())
+        if let severityTint = self.menuBarSeverityTintColor(
+            for: provider,
+            snapshot: snapshot,
+            options: options)
+        {
+            return severityTint
+        }
         guard self.settings.menuBarColorByProvider else { return nil }
         return MenuBarLayoutRenderer.effectiveProviderTintColor(
             for: provider,
-            options: self.menuBarLayoutRenderOptions(for: provider, button: button, now: Date()))
+            options: options)
+    }
+
+    private func menuBarSeverityTintColor(
+        for provider: UsageProvider,
+        snapshot: UsageSnapshot?,
+        options: MenuBarLayoutRenderOptions) -> NSColor?
+    {
+        guard !options.isHighlighted, !options.isStale, !options.highContrast,
+              !options.appearanceName.localizedCaseInsensitiveContains("accessibility")
+        else { return nil }
+        let resolvedSnapshot = snapshot ?? self.menuBarUsageSource(for: provider).snapshot
+        guard let window = resolvedSnapshot?.primary ?? resolvedSnapshot?.secondary,
+              !window.isSyntheticPlaceholder
+        else { return nil }
+        let isDark = options.appearanceName.localizedCaseInsensitiveContains("dark")
+        return UsageSeverity.menuBar(usedPercent: window.usedPercent).menuBarColor(isDarkAppearance: isDark)
     }
 
     private func menuBarLayoutRenderOptions(

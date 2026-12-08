@@ -9,7 +9,7 @@ struct MenuBarLayoutV6PersistenceTests {
     func `window label preference persists and refreshes menus without changing layout projections`() async {
         let defaults = InMemoryUserDefaults()
         let settings = testSettingsStore(suiteName: "window-labels", userDefaults: defaults)
-        #expect(settings.menuBarLayoutShowWindowLabels)
+        #expect(!settings.menuBarLayoutShowWindowLabels)
         #expect(defaults.object(forKey: "menuBarLayoutShowWindowLabels") == nil)
         settings.setMenuBarLayout(Self.spendLayout, for: nil)
         settings.setMenuBarLayout(Self.spendLayout, for: .claude)
@@ -27,15 +27,15 @@ struct MenuBarLayoutV6PersistenceTests {
             } onChange: {
                 changed()
             }
-            settings.menuBarLayoutShowWindowLabels = false
+            settings.menuBarLayoutShowWindowLabels = true
         }
         #expect(keys.map { defaults.data(forKey: $0) } == before)
         let reloaded = testSettingsStore(suiteName: "window-labels-reloaded", userDefaults: defaults)
-        #expect(!reloaded.menuBarLayoutShowWindowLabels)
+        #expect(reloaded.menuBarLayoutShowWindowLabels)
         #expect(reloaded.menuBarLayout == Self.spendLayout)
         #expect(reloaded.menuBarLayoutOverrides[.claude] == Self.spendLayout)
-        reloaded.menuBarLayoutShowWindowLabels = true
-        #expect(testSettingsStore(suiteName: "window-labels-restored", userDefaults: defaults)
+        reloaded.menuBarLayoutShowWindowLabels = false
+        #expect(!testSettingsStore(suiteName: "window-labels-restored", userDefaults: defaults)
             .menuBarLayoutShowWindowLabels)
         #expect(keys.map { defaults.data(forKey: $0) } == before)
     }
