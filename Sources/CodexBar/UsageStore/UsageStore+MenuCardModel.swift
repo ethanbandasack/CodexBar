@@ -184,7 +184,11 @@ extension UsageStore {
                     snapshot: snapshot,
                     historySelection: account?.historySelection,
                     usesLiveAccount: isLive)
-                : [])
+                : [],
+            planUtilizationHistories: isSettings
+                ? []
+                : (account?.historySelection?.histories
+                    ?? (isLive ? self.planUtilizationHistorySelection(for: provider, readOnly: true).histories : [])))
     }
 
     private func menuCardSessionEquivalentForecast(
