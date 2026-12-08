@@ -12,6 +12,7 @@ struct MenuUsageBarPoint: Identifiable, Equatable, MenuUsageBarHoverPoint {
     var isPending = false
     var hoverSummary: String?
     var accessibilityValue = ""
+    var tint: Color?
 }
 
 extension InlineUsageDashboardModel.Point: MenuUsageBarHoverPoint {
@@ -152,7 +153,7 @@ struct MenuUsageBarStrip: View {
             scale: scale,
             highlighted: self.isHighlighted)
         let color = point.isPending ? MenuHighlightStyle.secondary(self.isHighlighted)
-            : self.isHighlighted ? MenuHighlightStyle.selectionText : self.baseColor
+            : self.isHighlighted ? MenuHighlightStyle.selectionText : (point.tint ?? self.baseColor)
         return color.opacity(opacity)
     }
 }
