@@ -32,7 +32,7 @@ enum MenuHighlightStyle {
     }
 
     static func progressTrack(_ highlighted: Bool) -> Color {
-        highlighted ? self.selectionText.opacity(0.22) : Color.primary.opacity(0.12)
+        highlighted ? self.selectionText.opacity(0.22) : Color.primary.opacity(0.10)
     }
 
     static func progressTint(_ highlighted: Bool, fallback: Color) -> Color {

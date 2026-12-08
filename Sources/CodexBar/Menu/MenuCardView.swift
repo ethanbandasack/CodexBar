@@ -302,15 +302,15 @@ struct UsageMenuCardView: View {
                             section: providerCost,
                             progressColor: liveModel.progressColor)
                     }
-                    if hasProviderCost, liveModel.tokenUsage != nil {
+                    if hasProviderCost, liveModel.tokenUsage != nil, liveModel.inlineUsageDashboard == nil {
                         Divider()
                     }
-                    if let tokenUsage = liveModel.tokenUsage {
+                    if let tokenUsage = liveModel.tokenUsage, liveModel.inlineUsageDashboard == nil {
                         TokenUsageSectionContent(
                             provider: liveModel.provider,
                             tokenUsage: tokenUsage,
-                            showsCodexHint: liveModel.inlineUsageDashboard == nil,
-                            lineFont: .footnote)
+                            showsCodexHint: true,
+                            lineFont: .caption)
                     }
                 }
             }
@@ -354,32 +354,37 @@ private struct UsageMenuCardHeaderView: View {
     @Environment(\.menuCardRefreshMonitor) private var refreshMonitor
 
     var body: some View {
+        let liveSubtitle = self.liveSubtitle
+        let displayed = liveSubtitle.displayed(reservesStaleRow: self.model.lastKnownUsageText != nil)
+        let usesErrorLayout = self.model.subtitleStyle == .error
+
         VStack(alignment: .leading, spacing: UsageMenuCardLayout.headerLineSpacing) {
-            HStack(alignment: .firstTextBaseline, spacing: UsageMenuCardLayout.headerColumnSpacing) {
+            HStack(alignment: .center, spacing: 6) {
                 UsageMenuCardTitleView(title: self.model.providerName)
-                Spacer()
-                Text(self.model.email).font(.subheadline)
-                    .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
-                    .lineLimit(1).truncationMode(.middle)
+                if let plan = self.model.planText {
+                    self.planBadge(plan)
+                }
+                Spacer(minLength: 8)
+                if !usesErrorLayout, !displayed.subtitle.isEmpty {
+                    Text(MenuInlineCodeText.attributed(displayed.subtitle))
+                        .font(.caption)
+                        .foregroundStyle(self.subtitleColor(for: liveSubtitle.style))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
-            let liveSubtitle = self.liveSubtitle
-            let displayed = liveSubtitle.displayed(reservesStaleRow: self.model.lastKnownUsageText != nil)
-            // Keep the geometry AppKit measured for this hosted row. A new error stays one line
-            // until the next rebuild; a recovered error keeps its reserved height until then.
-            let usesErrorLayout = self.model.subtitleStyle == .error
-            let subtitleAlignment: VerticalAlignment = usesErrorLayout ? .top : .firstTextBaseline
-            HStack(alignment: subtitleAlignment, spacing: UsageMenuCardLayout.headerColumnSpacing) {
-                if usesErrorLayout {
+            if usesErrorLayout {
+                HStack(alignment: .top, spacing: UsageMenuCardLayout.headerColumnSpacing) {
                     Text(MenuInlineCodeText.attributed(self.model.subtitleText))
-                        .font(.footnote)
+                        .font(.caption)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, 2)
                         .hidden()
                         .overlay(alignment: .topLeading) {
                             Text(MenuInlineCodeText.attributed(displayed.subtitle))
-                                .font(.footnote)
+                                .font(.caption)
                                 .foregroundStyle(self.subtitleColor(for: liveSubtitle.style))
                                 .lineLimit(3)
                                 .multilineTextAlignment(.leading)
@@ -387,58 +392,53 @@ private struct UsageMenuCardHeaderView: View {
                         }
                         .clipped()
                         .layoutPriority(1)
-                } else {
-                    Text(MenuInlineCodeText.attributed(displayed.subtitle))
-                        .font(.footnote)
-                        .foregroundStyle(self.subtitleColor(for: liveSubtitle.style))
-                        .lineLimit(1)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .layoutPriority(1)
-                }
-                Spacer()
-                if usesErrorLayout {
+                    Spacer()
                     let showsCopyButton = liveSubtitle.style == .error && !liveSubtitle.text.isEmpty
                     CopyIconButton(
                         copyText: liveSubtitle.text,
                         isHighlighted: self.isHighlighted,
                         isInteractive: showsCopyButton)
-                        // Center the padded icon on the first footnote line, independent of wrapping.
-                            .offset(y: -6)
-                            .opacity(showsCopyButton ? 1 : 0)
-                            .allowsHitTesting(showsCopyButton)
-                            .accessibilityHidden(!showsCopyButton)
-                }
-                if let plan = self.model.planText {
-                    Group {
-                        if let planAction {
-                            Button(action: planAction) {
-                                Text(plan)
-                            }
-                            .buttonStyle(.plain)
-                            .menuCardInteractiveControl()
-                            .accessibilityLabel(plan)
-                        } else {
-                            Text(plan)
-                        }
-                    }
-                    .font(.footnote)
-                    .fontWeight(self.model.planEmphasis.isEmphasized ? .semibold : nil)
-                    .foregroundStyle(self.model.planEmphasis.color(highlighted: self.isHighlighted))
-                    .lineLimit(1)
-                    .layoutPriority(2)
+                        .offset(y: -4)
+                        .opacity(showsCopyButton ? 1 : 0)
+                        .allowsHitTesting(showsCopyButton)
+                        .accessibilityHidden(!showsCopyButton)
                 }
             }
-            // The reserved row keeps its measured height; a recovery hides it until the next rebuild.
             if let reservedStaleText = self.model.lastKnownUsageText {
                 Text(displayed.staleRow ?? reservedStaleText)
                     .opacity(displayed.staleRow == nil ? 0 : 1)
-                    .font(.footnote)
+                    .font(.caption2)
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func planBadge(_ plan: String) -> some View {
+        let label = Text(plan)
+            .font(.caption2)
+            .fontWeight(.semibold)
+            .foregroundStyle(self.model.planEmphasis.color(highlighted: self.isHighlighted))
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                Capsule()
+                    .fill(self.isHighlighted
+                        ? MenuHighlightStyle.selectionText.opacity(0.18)
+                        : Color.primary.opacity(0.08)))
+        if let planAction {
+            Button(action: planAction) {
+                label
+            }
+            .buttonStyle(.plain)
+            .menuCardInteractiveControl()
+            .accessibilityLabel(plan)
+        } else {
+            label
         }
     }
 
@@ -673,10 +673,7 @@ private struct UsageMenuCardUsageContentView: View {
             } else {
                 self.metricRows(self.model.metrics)
             }
-            if let evolution = self.model.usageEvolution,
-               !self.compactMetrics,
-               self.model.inlineUsageDashboard == nil
-            {
+            if let evolution = self.model.usageEvolution, !self.compactMetrics {
                 UsageEvolutionStripView(model: evolution)
             }
             if !self.model.quotaSubscriptionNotes.isEmpty,
@@ -722,10 +719,9 @@ private struct UsageMenuCardUsageContentView: View {
             ProviderThroughputContent(section: throughput, color: self.model.progressColor)
         }
         if let dashboard = self.model.inlineUsageDashboard {
-            InlineUsageDashboardContent(model: dashboard, showsChart: !self.model.showsChartSwitch)
-            if self.model.quotaSubscriptionNotes.isEmpty, !self.model.subscriptionNotes.isEmpty {
-                UsageNotesContent(notes: self.model.subscriptionNotes)
-            }
+            CompactSpendStripView(
+                model: dashboard,
+                showsChart: !self.model.showsChartSwitch && self.model.usageEvolution == nil)
         } else if !self.model.supplementalUsageNotes.isEmpty {
             UsageNotesContent(notes: self.model.supplementalUsageNotes)
         } else if let placeholder = self.model.placeholder, self.model.metrics.isEmpty,
