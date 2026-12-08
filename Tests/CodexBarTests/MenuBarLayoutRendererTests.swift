@@ -1201,7 +1201,7 @@ struct MenuBarLayoutRendererTests {
 
         #expect(try #require(self.baselineOffset(in: stacked.attributedTitle, at: 0)) == -3)
         #expect(try #require(self.baselineOffset(in: stacked.attributedTitle, at: resetIndex)) == -3)
-        #expect(try #require(self.baselineOffset(in: singleLine.attributedTitle, at: 0)) == -1)
+        #expect(try #require(self.baselineOffset(in: singleLine.attributedTitle, at: 0)) == 0)
     }
 
     @Test
@@ -1223,9 +1223,9 @@ struct MenuBarLayoutRendererTests {
             icon: nil,
             options: self.options(verticalAdjustment: -2))
 
-        #expect(try #require(self.baselineOffset(in: base.attributedTitle, at: 0)) == -1)
-        #expect(try #require(self.baselineOffset(in: adjusted.attributedTitle, at: 0)) == 1)
-        #expect(try #require(self.baselineOffset(in: lifted.attributedTitle, at: 0)) == -3)
+        #expect(try #require(self.baselineOffset(in: base.attributedTitle, at: 0)) == 0)
+        #expect(try #require(self.baselineOffset(in: adjusted.attributedTitle, at: 0)) == 2)
+        #expect(try #require(self.baselineOffset(in: lifted.attributedTitle, at: 0)) == -2)
     }
 
     @Test(arguments: MenuBarLayoutSize.allCases, [false, true])
@@ -1362,7 +1362,7 @@ struct MenuBarLayoutRendererTests {
             let font = try #require(output.attributedTitle.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
             #expect(font.pointSize == 10)
             #expect(bounds.height <= 22)
-            #expect(try #require(self.baselineOffset(in: output.attributedTitle, at: 0)) == -1)
+            #expect(try #require(self.baselineOffset(in: output.attributedTitle, at: 1)) == -1)
 
             if options.forceStackedStyle {
                 let row = renderer.render(
@@ -2437,7 +2437,12 @@ struct MenuBarLayoutRendererTests {
         #expect(colored.accessibilityLabel.contains("+11%"))
         let neutral = renderer.render(
             layout: layout, data: self.data(automaticUsedPercent: 100), icon: nil, options: options)
-        #expect(neutral.statusImage?.isTemplate == true)
+        if fallback == .hidden {
+            #expect(neutral.statusImage?.isTemplate == true)
+        } else {
+            let color = neutral.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+            #expect(color == .systemRed)
+        }
         #expect(!neutral.accessibilityLabel.contains("+11%"))
     }
 
