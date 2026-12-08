@@ -57,7 +57,6 @@ struct MenuCardStaleTintTests {
             metric: metric,
             layoutMetric: metric,
             title: metric.title,
-            progressColor: model.progressColor,
             isRetainedMeasurement: model.showsRetainedMeasurement).barTint
     }
 
@@ -73,7 +72,7 @@ struct MenuCardStaleTintTests {
         #expect(failed.progressColor == UsageMenuCardView.Model.progressColor(for: .claude))
         #expect(failed.progressColor == recovered.progressColor)
         #expect(self.quotaBarTint(failed) == UsageMenuCardView.Model.staleProgressColor)
-        #expect(self.quotaBarTint(recovered) == recovered.progressColor)
+        #expect(self.quotaBarTint(recovered) == UsageSeverity.normal.popoverBarColor)
     }
 
     @Test
@@ -104,7 +103,7 @@ struct MenuCardStaleTintTests {
     func `successful refresh diagnostic keeps the provider tint`() throws {
         let model = try self.model(lastError: "Fallback succeeded", quotaRefreshFailed: false)
         #expect(!model.showsRetainedMeasurement)
-        #expect(self.quotaBarTint(model) == model.progressColor)
+        #expect(self.quotaBarTint(model) == UsageSeverity.normal.popoverBarColor)
     }
 
     @Test

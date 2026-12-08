@@ -652,14 +652,13 @@ private struct UsageMenuCardUsageContentView: View {
                 metric: metric,
                 layoutMetric: self.layoutModel.metrics.first { $0.id == metric.id } ?? metric,
                 title: UsageMenuCardView.popupMetricTitle(provider: self.model.provider, metric: metric),
-                progressColor: self.model.progressColor,
                 isRetainedMeasurement: self.model.showsRetainedMeasurement,
                 compact: self.compactMetrics)
         }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if let split = self.doubaoSplitMetrics {
                 if !split.coding.isEmpty {
                     self.groupHeader("Coding Plan")

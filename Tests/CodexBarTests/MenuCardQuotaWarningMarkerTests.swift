@@ -1,5 +1,6 @@
 import CodexBarCore
 import Foundation
+import SwiftUI
 import Testing
 @testable import CodexBar
 
@@ -226,5 +227,52 @@ struct MenuCardQuotaWarningMarkerTests {
         #expect(workDayMarkerPercents(workDays: 0, windowMinutes: 10080).isEmpty)
         #expect(workDayMarkerPercents(workDays: 8, windowMinutes: 10080).isEmpty)
         #expect(workDayMarkerPercents(workDays: -1, windowMinutes: 10080).isEmpty)
+    }
+
+    @Test
+    func `pace tick geometry stays centered across display scales`() {
+        for scale: CGFloat in [1, 2, 3] {
+            let tick = UsageProgressBar.paceTickRect(
+                x: 60,
+                size: CGSize(width: 100, height: 6),
+                scale: scale)
+            #expect(tick.width == 1.5)
+            #expect(tick.height == 6)
+            #expect(tick.minY == 0)
+            #expect(abs(tick.midX - 60) <= 1 / scale)
+        }
+    }
+
+    @Test
+    @MainActor
+    func `metric row applies semantic severity colors for used and remaining styles`() {
+        func tint(percent: Double, style: UsageMenuCardView.Model.PercentStyle, retained: Bool = false) -> Color {
+            let metric = UsageMenuCardView.Model.Metric(
+                id: "session",
+                title: "Session",
+                percent: percent,
+                percentStyle: style,
+                resetText: nil,
+                detailText: nil,
+                detailLeftText: nil,
+                detailRightText: nil,
+                pacePercent: nil,
+                paceOnTop: true)
+            return MetricRow(
+                metric: metric,
+                layoutMetric: metric,
+                title: metric.title,
+                isRetainedMeasurement: retained).barTint
+        }
+
+        #expect(tint(percent: 45, style: .used) == UsageSeverity.normal.popoverBarColor)
+        #expect(tint(percent: 70, style: .used) == UsageSeverity.warning.popoverBarColor)
+        #expect(tint(percent: 90, style: .used) == UsageSeverity.critical.popoverBarColor)
+
+        #expect(tint(percent: 55, style: .left) == UsageSeverity.normal.popoverBarColor)
+        #expect(tint(percent: 30, style: .left) == UsageSeverity.warning.popoverBarColor)
+        #expect(tint(percent: 10, style: .left) == UsageSeverity.critical.popoverBarColor)
+
+        #expect(tint(percent: 95, style: .used, retained: true) == UsageMenuCardView.Model.staleProgressColor)
     }
 }
