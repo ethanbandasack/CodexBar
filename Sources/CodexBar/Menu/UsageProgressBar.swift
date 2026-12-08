@@ -12,25 +12,9 @@ struct UsageProgressBar: View {
         let kind: MarkerKind
     }
 
-    private static let paceStripeCount = 3
-    private static let stripePunchOpacity = 0.9
-
-    private nonisolated static var warningMarkerPunchWidth: CGFloat {
-        5
-    }
-
-    private nonisolated static var warningMarkerStripeWidth: CGFloat {
-        1
-    }
-
-    private static func paceStripeWidth(for scale: CGFloat) -> CGFloat {
-        2
-    }
-
-    private static func paceStripeSpan(for scale: CGFloat) -> CGFloat {
-        let stripeCount = max(1, Self.paceStripeCount)
-        return Self.paceStripeWidth(for: scale) * CGFloat(stripeCount)
-    }
+    private nonisolated static let paceTickWidth: CGFloat = 1.5
+    private nonisolated static let warningMarkerPunchWidth: CGFloat = 5
+    private nonisolated static let warningMarkerStripeWidth: CGFloat = 1
 
     let percent: Double
     let tint: Color
@@ -68,62 +52,42 @@ struct UsageProgressBar: View {
     }
 
     var body: some View {
-        // Draw the entire progress bar — track, fill, and pace-tip punch-out — in a single Canvas.
-        // A single Canvas uses Core Graphics internally and avoids the SwiftUI compositing modifiers
-        // (.compositingGroup, .blendMode) that trigger Metal/RenderBox shader compilation on macOS 26.x,
-        // which caused the status item icon to disappear (issue #805).
+        // Draw track, fill, and ticks in a single Canvas to avoid SwiftUI compositing modifiers
+        // (.compositingGroup, .blendMode) that trigger RenderBox shader bugs on macOS 26.x (#805).
         Canvas { context, size in
             let scale = max(self.displayScale, 1)
             let fillPercent = Self.renderedFillPercent(self.clamped)
             let fillWidth = size.width * fillPercent / 100
-            let paceWidth = size.width * Self.clampedPercent(self.pacePercent) / 100
-            let tipWidth = max(25, size.height * 6.5)
-            let stripeInset = 1 / scale
-            let tipOffset = paceWidth - tipWidth + (Self.paceStripeSpan(for: scale) / 2) + stripeInset
-            let showTip = self.pacePercent != nil && tipWidth > 0.5
             let markers = Self.resolvedMarkers(
                 warningPercents: self.warningMarkerPercents,
                 workdayPercents: self.workdayMarkerPercents,
                 workdayAppearance: self.workdayTickAppearance)
 
-            let cornerRadius = size.height / 2
-            let cornerSize = CGSize(width: cornerRadius, height: cornerRadius)
             let rect = CGRect(origin: .zero, size: size)
-
-            context.clip(to: Path(rect))
+            let capsulePath = Path(roundedRect: rect, cornerRadius: size.height / 2)
+            context.clip(to: capsulePath)
 
             // Track
-            let trackPath = Path { p in p.addRoundedRect(in: rect, cornerSize: cornerSize) }
-            context.fill(trackPath, with: .color(MenuHighlightStyle.progressTrack(self.isHighlighted)))
+            context.fill(capsulePath, with: .color(MenuHighlightStyle.progressTrack(self.isHighlighted)))
 
             // Fill
             if fillWidth > 0 {
                 let fillRect = CGRect(x: 0, y: 0, width: min(fillWidth, size.width), height: size.height)
-                let fillPath = Path { p in p.addRoundedRect(in: fillRect, cornerSize: cornerSize) }
+                let fillPath = Path(roundedRect: fillRect, cornerRadius: size.height / 2)
                 context.fill(
                     fillPath,
                     with: .color(MenuHighlightStyle.progressTint(self.isHighlighted, fallback: self.tint)))
             }
 
+            // Subtle markers clipped inside the capsule without punching holes through the fill.
             for marker in markers {
                 let x = size.width * marker.percent / 100
                 switch marker.kind {
                 case .quotaWarning:
                     let markerRect = Self.warningMarkerRect(x: x, size: size, scale: scale)
-                    let markerStripeRect = Self.warningMarkerStripeRect(markerRect, scale: scale)
-                    let markerPunchPath = Path { p in
-                        p.addRect(Self.extendedMarkerRect(markerRect, size: size))
-                    }
-                    let markerStripePath = Path { p in
-                        p.addRect(Self.extendedMarkerRect(markerStripeRect, size: size))
-                    }
-
-                    // Match the pace stripe treatment: punch through the bar, then draw a slimmer neutral stripe.
-                    context.blendMode = .destinationOut
-                    context.fill(markerPunchPath, with: .color(.white.opacity(Self.stripePunchOpacity)))
-                    context.blendMode = .normal
+                    let stripeRect = Self.warningMarkerStripeRect(markerRect, scale: scale)
                     context.fill(
-                        markerStripePath,
+                        Path(stripeRect),
                         with: .color(Self.warningMarkerColor(isHighlighted: self.isHighlighted)))
                 case .workdayBoundary:
                     let markerRect = Self.workdayMarkerRect(
@@ -139,29 +103,13 @@ struct UsageProgressBar: View {
                 }
             }
 
-            // Pace tip: punch-out + center stripe drawn within the canvas context using Core Graphics
-            // blend modes so no SwiftUI compositing modifier (.blendMode, .compositingGroup) is needed.
-            if showTip {
-                let isDeficit = self.paceOnTop == false
-                let useDeficitRed = isDeficit && self.isHighlighted == false
-                let stripeColor: Color = if self.isHighlighted {
-                    .white
-                } else if useDeficitRed {
-                    .red
-                } else {
-                    .green
-                }
-
-                let tipSize = CGSize(width: tipWidth, height: size.height)
-                let stripes = Self.paceStripePaths(size: tipSize, scale: scale)
-                let shift = CGAffineTransform(translationX: tipOffset, y: 0)
-
-                // Punch out of the accumulated track+fill pixels.
-                context.blendMode = .destinationOut
-                context.fill(stripes.punched.applying(shift), with: .color(.white.opacity(Self.stripePunchOpacity)))
-                context.blendMode = .normal
-
-                context.fill(stripes.center.applying(shift), with: .color(stripeColor))
+            // Neutral vertical pace tick clipped to the capsule.
+            if let pacePercent = self.pacePercent {
+                let paceX = size.width * Self.clampedPercent(pacePercent) / 100
+                let tickRect = Self.paceTickRect(x: paceX, size: size, scale: scale)
+                context.fill(
+                    Path(tickRect),
+                    with: .color(Self.paceTickColor(isHighlighted: self.isHighlighted)))
             }
         }
         .frame(height: 6)
@@ -224,52 +172,21 @@ struct UsageProgressBar: View {
         return clamped
     }
 
-    private static func paceStripePaths(size: CGSize, scale: CGFloat) -> (punched: Path, center: Path) {
-        let rect = CGRect(origin: .zero, size: size)
-        let extend = size.height * 2
-        let stripeTopY: CGFloat = -extend
-        let stripeBottomY: CGFloat = size.height + extend
+    nonisolated static func paceTickRect(x: CGFloat, size: CGSize, scale rawScale: CGFloat) -> CGRect {
+        let scale = max(rawScale, 1)
         let align: (CGFloat) -> CGFloat = { value in
             (value * scale).rounded() / scale
         }
+        let width = Self.paceTickWidth
+        return CGRect(
+            x: align(x - width / 2),
+            y: 0,
+            width: width,
+            height: align(size.height))
+    }
 
-        let stripeWidth = Self.paceStripeWidth(for: scale)
-        let punchWidth = stripeWidth * 3
-        let stripeInset = 1 / scale
-        let stripeAnchorX = align(rect.maxX - stripeInset)
-        let stripeMinY = align(stripeTopY)
-        let stripeMaxY = align(stripeBottomY)
-        let anchorTopX = stripeAnchorX
-        var punchedStripe = Path()
-        var centerStripe = Path()
-        let availableWidth = (anchorTopX - punchWidth) - rect.minX
-        guard availableWidth >= 0 else { return (punchedStripe, centerStripe) }
-
-        let punchRightTopX = align(anchorTopX)
-        let punchLeftTopX = punchRightTopX - punchWidth
-        let punchRightBottomX = punchRightTopX
-        let punchLeftBottomX = punchLeftTopX
-        punchedStripe.addPath(Path { path in
-            path.move(to: CGPoint(x: punchLeftTopX, y: stripeMinY))
-            path.addLine(to: CGPoint(x: punchRightTopX, y: stripeMinY))
-            path.addLine(to: CGPoint(x: punchRightBottomX, y: stripeMaxY))
-            path.addLine(to: CGPoint(x: punchLeftBottomX, y: stripeMaxY))
-            path.closeSubpath()
-        })
-
-        let centerLeftTopX = align(punchLeftTopX + (punchWidth - stripeWidth) / 2)
-        let centerRightTopX = centerLeftTopX + stripeWidth
-        let centerRightBottomX = centerRightTopX
-        let centerLeftBottomX = centerLeftTopX
-        centerStripe.addPath(Path { path in
-            path.move(to: CGPoint(x: centerLeftTopX, y: stripeMinY))
-            path.addLine(to: CGPoint(x: centerRightTopX, y: stripeMinY))
-            path.addLine(to: CGPoint(x: centerRightBottomX, y: stripeMaxY))
-            path.addLine(to: CGPoint(x: centerLeftBottomX, y: stripeMaxY))
-            path.closeSubpath()
-        })
-
-        return (punchedStripe, centerStripe)
+    nonisolated static func paceTickColor(isHighlighted: Bool) -> Color {
+        isHighlighted ? .white.opacity(0.92) : .primary.opacity(0.72)
     }
 
     nonisolated static func warningMarkerRect(x: CGFloat, size: CGSize, scale rawScale: CGFloat) -> CGRect {
@@ -329,13 +246,8 @@ struct UsageProgressBar: View {
             height: align(height))
     }
 
-    private nonisolated static func extendedMarkerRect(_ rect: CGRect, size: CGSize) -> CGRect {
-        let extend = size.height * 2
-        return rect.insetBy(dx: 0, dy: -extend)
-    }
-
     nonisolated static func warningMarkerColor(isHighlighted: Bool) -> Color {
-        isHighlighted ? .white.opacity(0.96) : .primary.opacity(0.68)
+        isHighlighted ? .white.opacity(0.9) : .primary.opacity(0.45)
     }
 
     nonisolated static func workdayMarkerColor(
@@ -346,17 +258,9 @@ struct UsageProgressBar: View {
         case .hidden:
             .clear
         case .subtle:
-            if isHighlighted {
-                .white.opacity(0.55)
-            } else {
-                .primary.opacity(0.30)
-            }
+            isHighlighted ? .white.opacity(0.55) : .primary.opacity(0.28)
         case .highContrast:
-            if isHighlighted {
-                .white.opacity(0.96)
-            } else {
-                .primary.opacity(0.85)
-            }
+            isHighlighted ? .white.opacity(0.96) : .primary.opacity(0.85)
         }
     }
 
