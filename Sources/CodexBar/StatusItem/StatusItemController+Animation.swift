@@ -372,8 +372,8 @@ extension StatusItemController {
             merged ? self.shouldSkipMergedIconRender(signature)
                 : self.shouldSkipProviderIconRender(provider: provider, signature: signature)
         }
-        let providerTint = self.providerTintColor(for: provider, button: button)
         let snapshot = self.menuBarUsageSource(for: provider).snapshot
+        let providerTint = self.providerTintColor(for: provider, snapshot: snapshot, button: button)
         // IconRenderer treats these values as a left-to-right "progress fill" percentage; depending on the
         // user setting we pass either "percent left" or "percent used".
         let showUsed = self.settings.usageBarsShowUsed
@@ -737,8 +737,23 @@ extension StatusItemController {
         if button.image !== image {
             button.image = image
         }
-        if button.title != value {
-            button.title = value
+        if value.isEmpty {
+            if !button.title.isEmpty {
+                button.title = ""
+            }
+            if button.attributedTitle.length > 0 {
+                button.attributedTitle = NSAttributedString()
+            }
+        } else {
+            let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            var attributes: [NSAttributedString.Key: Any] = [.font: font]
+            if let tint {
+                attributes[.foregroundColor] = tint
+            }
+            let attributed = NSAttributedString(string: value, attributes: attributes)
+            if !button.attributedTitle.isEqual(to: attributed) {
+                button.attributedTitle = attributed
+            }
         }
         let position: NSControl.ImagePosition = value.isEmpty ? .imageOnly : .imageLeft
         if button.imagePosition != position {

@@ -74,7 +74,7 @@ struct MenuBarVerticalAlignmentTests {
 
         let zero = compose(shift: 0)
         let plusOne = compose(shift: 1)
-        let topOffset = plusOne.attributedTitle.attribute(.baselineOffset, at: 0, effectiveRange: nil) as? CGFloat
+        let topOffset = plusOne.attributedTitle.attribute(.baselineOffset, at: 1, effectiveRange: nil) as? CGFloat
         let bottomOffset = plusOne.attributedTitle.attribute(
             .baselineOffset, at: plusOne.attributedTitle.length - 1, effectiveRange: nil) as? CGFloat
         #expect(topOffset == 0)
