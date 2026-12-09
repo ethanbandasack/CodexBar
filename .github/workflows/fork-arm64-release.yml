@@ -1,0 +1,120 @@
+name: Fork arm64 Release
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-arm64-release
+  cancel-in-progress: false
+
+jobs:
+  sync-and-build:
+    if: github.repository == 'ethanbandasack/CodexBar'
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure git identity and .strings merge driver
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local merge.strings-kv.name "Key-based .strings merge driver"
+          git config --local merge.strings-kv.driver "python3 Scripts/merge_strings_driver.py %O %A %B"
+          mkdir -p .git/info
+          printf '*.strings merge=strings-kv\n' >> .git/info/attributes
+
+      - name: Rebase onto latest upstream release tag
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          git remote add upstream https://github.com/steipete/CodexBar.git || true
+          git fetch --tags upstream
+          latest_tag="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+          if [[ -z "${latest_tag}" ]]; then
+            echo "No stable upstream v*.*.* tag found."
+            exit 1
+          fi
+          echo "Latest upstream release tag: ${latest_tag}"
+          if git merge-base --is-ancestor "${latest_tag}^{commit}" HEAD; then
+            echo "Already up to date with ${latest_tag}."
+          else
+            echo "Rebasing main onto ${latest_tag}..."
+            git rebase "${latest_tag}^{commit}"
+            git push --force-with-lease origin main
+          fi
+
+      - name: Check if fork-latest already matches HEAD
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          head_sha="$(git rev-parse HEAD)"
+          echo "head_sha=${head_sha}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+          meta_tmp="$(mktemp)"
+          if gh release download fork-latest -p metadata.json -O "${meta_tmp}" --clobber 2>/dev/null; then
+            published_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit",""))' "${meta_tmp}" || true)"
+            if [[ "${published_sha}" == "${head_sha}" ]]; then
+              echo "fork-latest already built for ${head_sha}; skipping build."
+              echo "skip_build=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "skip_build=false" >> "$GITHUB_OUTPUT"
+
+      - name: Build and package arm64 release bundle
+        if: steps.check.outputs.skip_build != 'true'
+        run: |
+          ARCHES="arm64" CODEXBAR_SIGNING="adhoc" ./Scripts/package_app.sh release
+          codesign --verify --deep --strict ./CodexBar.app
+
+      - name: Archive bundle and generate metadata
+        if: steps.check.outputs.skip_build != 'true'
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent ./CodexBar.app ./CodexBar-arm64.zip
+          sha256="$(shasum -a 256 ./CodexBar-arm64.zip | awk '{print $1}')"
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ./CodexBar.app/Contents/Info.plist 2>/dev/null || echo unknown)"
+          python3 - "${{ steps.check.outputs.head_sha }}" "${{ steps.check.outputs.short_sha }}" "${version}" "${sha256}" <<'PY'
+          import datetime, json, sys
+          meta = {
+              "commit": sys.argv[1],
+              "short_commit": sys.argv[2],
+              "version": sys.argv[3],
+              "sha256": sys.argv[4],
+              "built_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+          }
+          with open("metadata.json", "w", encoding="utf-8") as f:
+              json.dump(meta, f, indent=2)
+              f.write("\n")
+          PY
+          cat metadata.json
+
+      - name: Publish fork-latest GitHub Release
+        if: steps.check.outputs.skip_build != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ./CodexBar.app/Contents/Info.plist 2>/dev/null || echo unknown)"
+          notes="Automated arm64 fork build for \`${{ steps.check.outputs.short_sha }}\` (v${version})."
+          if gh release view fork-latest >/dev/null 2>&1; then
+            gh release edit fork-latest --target "${{ steps.check.outputs.head_sha }}" --title "Fork Latest (v${version} / ${{ steps.check.outputs.short_sha }})" --notes "${notes}"
+            gh release upload fork-latest ./CodexBar-arm64.zip ./metadata.json --clobber
+          else
+            gh release create fork-latest ./CodexBar-arm64.zip ./metadata.json \
+              --target "${{ steps.check.outputs.head_sha }}" \
+              --title "Fork Latest (v${version} / ${{ steps.check.outputs.short_sha }})" \
+              --notes "${notes}"
+          fi
