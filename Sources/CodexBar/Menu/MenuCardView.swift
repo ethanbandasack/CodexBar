@@ -192,7 +192,7 @@ struct UsageMenuCardView: View {
         var throughput: ProviderThroughputSection?
         let openAIAPIUsage: OpenAIAPIUsageSnapshot?
         let inlineUsageDashboard: InlineUsageDashboardModel?
-        var usageEvolution: UsageEvolutionModel? = nil
+        var usageEvolution: UsageEvolutionModel?
         var creditsText: String?
         var creditsRemaining: Double?
         var creditsShowProgress = true

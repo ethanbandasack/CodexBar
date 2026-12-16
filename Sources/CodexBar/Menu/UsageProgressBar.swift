@@ -256,11 +256,17 @@ struct UsageProgressBar: View {
     {
         switch appearance {
         case .hidden:
-            .clear
+            return .clear
         case .subtle:
-            isHighlighted ? .white.opacity(0.55) : .primary.opacity(0.28)
+            if isHighlighted {
+                return .white.opacity(0.55)
+            }
+            return .primary.opacity(0.28)
         case .highContrast:
-            isHighlighted ? .white.opacity(0.96) : .primary.opacity(0.85)
+            if isHighlighted {
+                return .white.opacity(0.96)
+            }
+            return .primary.opacity(0.85)
         }
     }
 

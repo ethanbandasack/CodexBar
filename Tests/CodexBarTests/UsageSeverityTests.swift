@@ -43,7 +43,7 @@ struct UsageSeverityTests {
     }
 
     @Test
-    func `menu bar renderer stays monochrome below 75 percent and tints amber and red above thresholds`() throws {
+    func `menu bar renderer stays monochrome below 75 percent and tints amber and red above thresholds`() {
         let fixture = MenuBarLayoutRendererTests()
         let renderer = MenuBarLayoutRenderer()
         let icon = NSImage(size: NSSize(width: 16, height: 16))

@@ -16,23 +16,24 @@ enum UsageSeverity: Equatable, Hashable, Sendable {
     }
 
     static func popoverBar(usedPercent: Double) -> Self {
-        Self.resolve(usedPercent: usedPercent, warningThreshold: Self.popoverWarningThreshold)
+        self.resolve(usedPercent: usedPercent, warningThreshold: self.popoverWarningThreshold)
     }
 
     static func menuBar(usedPercent: Double) -> Self {
-        Self.resolve(usedPercent: usedPercent, warningThreshold: Self.menuBarWarningThreshold)
+        self.resolve(usedPercent: usedPercent, warningThreshold: self.menuBarWarningThreshold)
     }
 
     func menuBarColor(isDarkAppearance: Bool) -> NSColor? {
         switch self {
         case .normal:
-            nil
+            return nil
         case .warning:
-            isDarkAppearance
-                ? NSColor(srgbRed: 0.98, green: 0.75, blue: 0.14, alpha: 1)
-                : NSColor(srgbRed: 0.85, green: 0.47, blue: 0.02, alpha: 1)
+            if isDarkAppearance {
+                return NSColor(srgbRed: 0.98, green: 0.75, blue: 0.14, alpha: 1)
+            }
+            return NSColor(srgbRed: 0.85, green: 0.47, blue: 0.02, alpha: 1)
         case .critical:
-            NSColor.systemRed
+            return NSColor.systemRed
         }
     }
 
